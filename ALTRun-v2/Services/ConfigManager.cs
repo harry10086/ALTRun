@@ -33,8 +33,61 @@ namespace ALTRun.Services
 
         public ConfigManager()
         {
+            try
+            {
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            }
+            catch { }
+
             _appDir = AppDomain.CurrentDomain.BaseDirectory;
             _jsonConfigPath = Path.Combine(_appDir, "ALTRun_Config.json");
+        }
+
+        public static Encoding DetectLegacyEncoding(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return Encoding.UTF8;
+                long len = new FileInfo(path).Length;
+                byte[] buffer = new byte[Math.Min(len, 4096)];
+                if (buffer.Length == 0) return Encoding.UTF8;
+
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    fs.Read(buffer, 0, buffer.Length);
+                }
+
+                // 1. 检查常见 BOM 签名
+                if (buffer.Length >= 3 && buffer[0] == 0xEF && buffer[1] == 0xBB && buffer[2] == 0xBF)
+                    return Encoding.UTF8;
+                if (buffer.Length >= 2 && buffer[0] == 0xFF && buffer[1] == 0xFE)
+                    return Encoding.Unicode;
+                if (buffer.Length >= 2 && buffer[0] == 0xFE && buffer[1] == 0xFF)
+                    return Encoding.BigEndianUnicode;
+
+                // 2. 尝试使用严格 UTF-8 校验，遇到非法多字节序列抛出异常判定为 GBK
+                var utf8Strict = new UTF8Encoding(false, throwOnInvalidBytes: true);
+                try
+                {
+                    utf8Strict.GetString(buffer);
+                    return Encoding.UTF8;
+                }
+                catch (DecoderFallbackException)
+                {
+                    try
+                    {
+                        return Encoding.GetEncoding("GB18030");
+                    }
+                    catch
+                    {
+                        return Encoding.GetEncoding(936);
+                    }
+                }
+            }
+            catch
+            {
+                return Encoding.UTF8;
+            }
         }
 
         public void Load()
@@ -168,15 +221,8 @@ namespace ALTRun.Services
 
             try
             {
-                string[] lines;
-                try
-                {
-                    lines = File.ReadAllLines(filePath, Encoding.GetEncoding("GB18030"));
-                }
-                catch
-                {
-                    lines = File.ReadAllLines(filePath, Encoding.UTF8);
-                }
+                var encoding = DetectLegacyEncoding(filePath);
+                string[] lines = File.ReadAllLines(filePath, encoding);
 
                 foreach (var rawLine in lines)
                 {
@@ -297,7 +343,8 @@ namespace ALTRun.Services
             if (!File.Exists(favPath)) return;
             try
             {
-                var lines = File.ReadAllLines(favPath, Encoding.GetEncoding("GB18030"));
+                var encoding = DetectLegacyEncoding(favPath);
+                var lines = File.ReadAllLines(favPath, encoding);
                 foreach (var line in lines)
                 {
                     var parts = line.Split('|');

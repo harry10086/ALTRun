@@ -329,7 +329,7 @@ namespace ALTRun.Services
             res["HoverBgBrush"] = new SolidColorBrush(theme.HoverBgColor);
             res["HighlightBgBrush"] = new SolidColorBrush(theme.HighlightBgColor);
 
-            // 2. ManageWindow / ScanAppsWindow 控件画刷映射
+            // 2. ManageWindow / ScanAppsWindow 控件与表格画刷映射
             res["WindowBg"] = new SolidColorBrush(theme.BgColor);
             res["CardBg"] = new SolidColorBrush(theme.CardBgColor);
             res["TextPrimary"] = new SolidColorBrush(theme.TextColor);
@@ -344,6 +344,27 @@ namespace ALTRun.Services
             res["TableSelectBorder"] = new SolidColorBrush(theme.SelectionBorderColor);
             res["TableSelectText"] = new SolidColorBrush(theme.TextColor);
             res["TableSelectSubText"] = new SolidColorBrush(theme.AccentHoverColor);
+
+            // 表格动态同色系深浅行与表头配色 (根据当前明暗主题自适应)
+            Color rowBg = theme.CardBgColor;
+            Color rowAltBg = theme.IsDark ? ShadeColor(theme.CardBgColor, 0.04) : ShadeColor(theme.CardBgColor, -0.03);
+            Color rowHoverBg = theme.IsDark ? ShadeColor(theme.CardBgColor, 0.10) : ShadeColor(theme.CardBgColor, -0.06);
+            Color rowSelectedBg = theme.HighlightBgColor;
+            Color headerBg = theme.IsDark ? ShadeColor(theme.CardBgColor, -0.15) : ShadeColor(theme.CardBgColor, -0.08);
+
+            res["RowBg"] = new SolidColorBrush(rowBg);
+            res["RowAltBg"] = new SolidColorBrush(rowAltBg);
+            res["RowHoverBg"] = new SolidColorBrush(rowHoverBg);
+            res["RowSelectedBg"] = new SolidColorBrush(rowSelectedBg);
+            res["HeaderBg"] = new SolidColorBrush(headerBg);
+        }
+
+        private static Color ShadeColor(Color c, double factor)
+        {
+            byte r = factor >= 0 ? (byte)(c.R + (255 - c.R) * factor) : (byte)(c.R * (1 + factor));
+            byte g = factor >= 0 ? (byte)(c.G + (255 - c.G) * factor) : (byte)(c.G * (1 + factor));
+            byte b = factor >= 0 ? (byte)(c.B + (255 - c.B) * factor) : (byte)(c.B * (1 + factor));
+            return Color.FromArgb(c.A, r, g, b);
         }
 
         public static void ApplyTheme(Window window, ThemeDefinition theme)

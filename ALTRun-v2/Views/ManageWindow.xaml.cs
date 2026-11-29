@@ -24,6 +24,8 @@ namespace ALTRun.Views
         public ManageWindow(ShortCutItem? itemToEdit = null, bool addNew = false)
         {
             InitializeComponent();
+            WindowHelper.FitToWorkArea(this);
+            SourceInitialized += (s, e) => WindowHelper.FitToWorkArea(this);
             InitVersionInfo();
             InitHotKeyControls();
             var currentTheme = ThemeManager.GetTheme(App.Config.Settings.Theme, App.Config.Settings.DarkMode);
@@ -69,12 +71,12 @@ namespace ALTRun.Views
             try
             {
                 var ver = typeof(ManageWindow).Assembly.GetName().Version;
-                string verStr = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.8";
+                string verStr = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.9";
                 Title = $"ALTRun {verStr} - 快捷方式管理中心";
             }
             catch
             {
-                Title = "ALTRun v2.0.8 - 快捷方式管理中心";
+                Title = "ALTRun v2.0.9 - 快捷方式管理中心";
             }
         }
 

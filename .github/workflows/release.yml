@@ -32,7 +32,9 @@ jobs:
           if ($tag -match '^v(\d+\.\d+\.\d+.*)$') {
             $version = $Matches[1]
           } else {
-            $version = "2.0.0"
+            [xml]$proj = Get-Content "ALTRun-v2/ALTRun.csproj" -Encoding utf8
+            $csprojVer = $proj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+            $version = if ($csprojVer) { $csprojVer.Trim() } else { "2.0.9" }
           }
           Write-Host "Releasing version: $version"
           "VERSION=$version" >> $env:GITHUB_ENV
@@ -76,38 +78,77 @@ jobs:
           New-Item -ItemType Directory -Force -Path "zip-fd/ALTRun"
           Copy-Item "publish-fd/ALTRun.exe" -Destination "zip-fd/ALTRun/"
           Copy-Item "README.md" -Destination "zip-fd/ALTRun/"
+          if (Test-Path "Changelog.md") { Copy-Item "Changelog.md" -Destination "zip-fd/ALTRun/" }
           Compress-Archive -Path "zip-fd/ALTRun/*" -DestinationPath "release-assets/ALTRun-v${{ env.VERSION }}-win-x64.zip" -Force
           
           # 3. 压缩免安装独立运行版 zip (包含完整运行时，开箱即用)
           New-Item -ItemType Directory -Force -Path "zip-sc/ALTRun"
           Copy-Item "publish-sc/ALTRun.exe" -Destination "zip-sc/ALTRun/ALTRun.exe"
           Copy-Item "README.md" -Destination "zip-sc/ALTRun/"
+          if (Test-Path "Changelog.md") { Copy-Item "Changelog.md" -Destination "zip-sc/ALTRun/" }
           Compress-Archive -Path "zip-sc/ALTRun/*" -DestinationPath "release-assets/ALTRun-v${{ env.VERSION }}-win-x64-SelfContained.zip" -Force
 
-          # 4. 生成统一 Release 说明文档
-          $lines = @(
-            '### 📦 发布文件下载指引 (Release Assets Guide)',
-            '',
-            '| 附件文件 | 文件类型 | 说明与适用场景 |',
-            '| :--- | :--- | :--- |',
-            "| 🚀 **``ALTRun-v$($env:VERSION)-win-x64.zip``** | 压缩包 (~230 KB) | **极速轻量绿色版 (强烈推荐)**：解压即用，需系统已安装 [.NET 8 桌面运行时](https://dotnet.microsoft.com/download/dotnet/8.0) |",
-            '| ⚡ **``ALTRun.exe``** | 单文件 (~560 KB) | **极速轻量单文件版**：无需解压直接双击运行，需 .NET 8 桌面运行时 |',
-            "| 📦 **``ALTRun-v$($env:VERSION)-win-x64-SelfContained.zip``** | 压缩包 (~66 MB) | **免安装独立运行版**：内置完整独立运行时，任意 Windows 10/11 电脑**开箱即用，无需安装任何运行库** |",
-            '| 🛡️ **``ALTRun-SelfContained.exe``** | 单文件 (~71 MB) | **独立运行版单文件程序**：零依赖独立单文件，随身 U 盘或纯净新装系统首选 |',
-            '',
-            '---',
-            '',
-            '### 🌟 核心特性与更新 (Features)',
-            '- **⚡ 本机已安装软件智能扫描与一键导入**：自动检索本机开始菜单与桌面软件，智能过滤卸载项/说明文档，自动提取拼音首字母缩写；',
-            '- **🎉 首次运行极简向导**：全新环境无配置时一键构建开箱常用快捷库；',
-            '- **🎨 12 款精选高质感主题**：5 款暗色 + 7 款亮色，支持托盘/管理器一键无缝热切换；',
-            '- **⌨️ 自定义全局唤醒热键**：支持 Alt/Ctrl/Shift/Win 任意按键组合；',
-            '- **🔤 拼音首字母模糊检索**：输入汉字拼音首字母快速过滤，支持快捷数字直达；',
-            '- **🏷️ 快捷方式管理中心版本号标识**：管理中心与窗口标题实时清晰显示当前版本号（`版本 v2.0.4`）；',
-            '- **🛡️ 开机自启动双重保障**：自动创建 Windows 启动文件夹快捷方式与注册表项，移动目录自适应修复；',
-            '- **🍃 极简常驻内存**：软件渲染引擎与空闲工作集主动修剪，常驻内存维持在 ~1MB 极低水平。'
-          )
-          $lines | Set-Content -Path "release-notes.md" -Encoding utf8
+          # 4. 自动从 Changelog.md 提取当前版本的更新说明，并附加完整 Changelog.md 链接
+          $verEscaped = [regex]::Escape($env:VERSION)
+          $changelogSection = ""
+          if (Test-Path "Changelog.md") {
+            $allChangelogLines = Get-Content -Path "Changelog.md" -Encoding utf8
+            $capturing = $false
+            $captured = New-Object System.Collections.Generic.List[string]
+            foreach ($clLine in $allChangelogLines) {
+              if (-not $capturing) {
+                if ($clLine -match "^\s*-\s*\*\*v$verEscaped(?:\s*\([^)]*\))?\*\*\s*[:：]?" -or $clLine -match "^\s*#+\s*v?$verEscaped\b") {
+                  $capturing = $true
+                  $captured.Add($clLine)
+                }
+              } else {
+                if ($clLine -match "^\s*-\s*\*\*v\d+\.\d+" -or $clLine -match "^\s*#+\s*v?\d+\.\d+") {
+                  break
+                }
+                $captured.Add($clLine)
+              }
+            }
+            if ($captured.Count -gt 0) {
+              $changelogSection = ($captured -join "`n").Trim()
+            }
+          }
+
+          $repoUrl = "https://github.com/${{ github.repository }}"
+          $changelogUrl = "$repoUrl/blob/master/Changelog.md"
+
+          $notesBuilder = New-Object System.Collections.Generic.List[string]
+          $notesBuilder.Add("### ✨ v$($env:VERSION) 本次更新内容 (What's Changed)")
+          $notesBuilder.Add("")
+          if (-not [string]::IsNullOrWhiteSpace($changelogSection)) {
+            $notesBuilder.Add($changelogSection)
+          } else {
+            $notesBuilder.Add("- 详情请查看完整更新日志。")
+          }
+          $notesBuilder.Add("")
+          $notesBuilder.Add("> 📖 **完整历史更新日志**：[Changelog.md]($changelogUrl)")
+          $notesBuilder.Add("")
+          $notesBuilder.Add("---")
+          $notesBuilder.Add("")
+          $notesBuilder.Add('### 📦 发布文件下载指引 (Release Assets Guide)')
+          $notesBuilder.Add('')
+          $notesBuilder.Add('| 附件文件 | 文件类型 | 说明与适用场景 |')
+          $notesBuilder.Add('| :--- | :--- | :--- |')
+          $notesBuilder.Add("| 🚀 **``ALTRun-v$($env:VERSION)-win-x64.zip``** | 压缩包 (~230 KB) | **极速轻量绿色版 (强烈推荐)**：解压即用，需系统已安装 [.NET 8 桌面运行时](https://dotnet.microsoft.com/download/dotnet/8.0) |")
+          $notesBuilder.Add('| ⚡ **``ALTRun.exe``** | 单文件 (~560 KB) | **极速轻量单文件版**：无需解压直接双击运行，需 .NET 8 桌面运行时 |')
+          $notesBuilder.Add("| 📦 **``ALTRun-v$($env:VERSION)-win-x64-SelfContained.zip``** | 压缩包 (~66 MB) | **免安装独立运行版**：内置完整独立运行时，任意 Windows 10/11 电脑**开箱即用，无需安装任何运行库** |")
+          $notesBuilder.Add('| 🛡️ **``ALTRun-SelfContained.exe``** | 单文件 (~71 MB) | **独立运行版单文件程序**：零依赖独立单文件，随身 U 盘或纯净新装系统首选 |')
+          $notesBuilder.Add('')
+          $notesBuilder.Add('---')
+          $notesBuilder.Add('')
+          $notesBuilder.Add('### 🌟 核心特性概览 (Features)')
+          $notesBuilder.Add('- **⚡ 本机已安装软件智能扫描与一键导入**：自动检索本机开始菜单与桌面软件，智能过滤卸载项/说明文档，自动提取拼音首字母缩写；')
+          $notesBuilder.Add('- **🎉 首次运行极简向导**：全新环境无配置时一键构建开箱常用快捷库；')
+          $notesBuilder.Add('- **🎨 12 款精选高质感主题**：5 款暗色 + 7 款亮色，支持托盘/管理器一键无缝热切换，Fluent 圆角现代界面；')
+          $notesBuilder.Add('- **⌨️ 自定义全局唤醒热键**：支持 Alt/Ctrl/Shift/Win 任意按键组合；')
+          $notesBuilder.Add('- **🔤 拼音首字母模糊检索**：输入汉字拼音首字母快速过滤，支持快捷数字直达与空格快捷启动；')
+          $notesBuilder.Add('- **🛡️ 开机自启动双重保障**：自动创建注册表自启项与静默唤醒防冲突机制，移动目录自适应修复；')
+          $notesBuilder.Add('- **🍃 极简常驻内存**：软件渲染引擎与空闲工作集主动修剪，常驻内存维持极低水平。')
+          $notesBuilder | Set-Content -Path "release-notes.md" -Encoding utf8
 
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2

@@ -14,6 +14,7 @@
         ShowInTaskbar="False"
         FontFamily="Segoe UI, Microsoft YaHei UI, sans-serif"
         PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewMouseWheel="Window_PreviewMouseWheel"
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
         Deactivated="Window_Deactivated"
         Drop="Window_Drop"
@@ -140,7 +141,9 @@
                          CaretBrush="{DynamicResource AccentBrush}"
                          Background="Transparent"
                          BorderThickness="0"
+                         Padding="0"
                          VerticalAlignment="Center"
+                         VerticalContentAlignment="Center"
                          InputMethod.IsInputMethodEnabled="True"
                          InputMethod.PreferredImeState="Off"
                          InputMethod.PreferredImeConversionMode="Alphanumeric"
@@ -148,6 +151,8 @@
                     <TextBox.Template>
                         <ControlTemplate TargetType="{x:Type TextBox}">
                             <ScrollViewer x:Name="PART_ContentHost"
+                                          Padding="0"
+                                          Margin="0"
                                           Focusable="False"
                                           HorizontalScrollBarVisibility="Hidden"
                                           VerticalScrollBarVisibility="Hidden"/>
@@ -162,6 +167,7 @@
                            FontSize="16"
                            Foreground="{DynamicResource TextMutedBrush}"
                            VerticalAlignment="Center"
+                           Margin="5,0,0,0"
                            IsHitTestVisible="False"/>
 
                 <!-- 主题风格切换菜单 -->

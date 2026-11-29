@@ -24,6 +24,7 @@ namespace ALTRun.Views
         private SearchResult _currentResult = new();
 
         private bool _isSystemIntegrationInitialized = false;
+        private bool _suppressHideOnDeactivate = false;
 
         public MainWindow()
         {
@@ -588,13 +589,71 @@ namespace ALTRun.Views
             catch { }
         }
 
+        private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (ResultListBox.Items.Count == 0) return;
+
+            if (e.Delta < 0)
+            {
+                // 滚轮向下：选择下一项
+                if (ResultListBox.SelectedIndex < ResultListBox.Items.Count - 1)
+                {
+                    ResultListBox.SelectedIndex++;
+                    ResultListBox.ScrollIntoView(ResultListBox.SelectedItem);
+                }
+            }
+            else if (e.Delta > 0)
+            {
+                // 滚轮向上：选择上一项
+                if (ResultListBox.SelectedIndex > 0)
+                {
+                    ResultListBox.SelectedIndex--;
+                    ResultListBox.ScrollIntoView(ResultListBox.SelectedItem);
+                }
+            }
+
+            e.Handled = true;
+        }
+
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)
             {
+                if (!string.IsNullOrEmpty(SearchBox.Text))
+                {
+                    SearchBox.Text = string.Empty;
+                    ResetListScrollToTop();
+                    e.Handled = true;
+                    return;
+                }
+
                 HideWindow();
                 e.Handled = true;
                 return;
+            }
+
+            // 空格键快捷执行当前选中项 (Shift+Space 显式保留输入普通空格以支持传参)
+            if (e.Key == Key.Space)
+            {
+                bool hasShift = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+                bool hasCtrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+
+                if (!hasShift)
+                {
+                    string currentText = SearchBox.Text;
+                    if (!string.IsNullOrEmpty(currentText) &&
+                        !currentText.StartsWith(">") &&
+                        !currentText.StartsWith("=") &&
+                        SearchBox.SelectionLength == 0 &&
+                        SearchBox.CaretIndex == currentText.Length &&
+                        ResultListBox.SelectedItem is ShortCutItem)
+                    {
+                        bool runAsAdmin = hasCtrl;
+                        ExecuteSelectedItem(runAsAdmin);
+                        e.Handled = true;
+                        return;
+                    }
+                }
             }
 
             if (e.Key == Key.D && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -735,13 +794,123 @@ namespace ALTRun.Views
             if (ResultListBox.SelectedItem is ShortCutItem item)
             {
                 string param = _currentResult.ExtractedParam;
-                bool success = CommandExecutor.Execute(item, param, runAsAdmin);
+                bool success = CommandExecutor.Execute(item, param, runAsAdmin, out string? errorMessage);
 
                 if (success)
                 {
                     App.Config.Save();
                     HideWindow();
                 }
+                else
+                {
+                    ShowMissingFileTip(errorMessage ?? "未找到该文件，请检查目标路径是否存在。");
+                }
+            }
+        }
+
+        private void ShowMissingFileTip(string message)
+        {
+            try
+            {
+                _suppressHideOnDeactivate = true;
+
+                var tipWin = new Window
+                {
+                    Title = "ALTRun - 提示",
+                    Width = 404,
+                    SizeToContent = SizeToContent.Height,
+                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                    WindowStyle = WindowStyle.None,
+                    ResizeMode = ResizeMode.NoResize,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    AllowsTransparency = true,
+                    ShowInTaskbar = false,
+                    Topmost = true,
+                    Owner = this
+                };
+
+                var card = new System.Windows.Controls.Border
+                {
+                    Background = (System.Windows.Media.Brush)FindResource("CardBgBrush"),
+                    BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Margin = new Thickness(12),
+                    Padding = new Thickness(20, 18, 20, 16)
+                };
+                card.Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    BlurRadius = 14,
+                    ShadowDepth = 3,
+                    Opacity = 0.35,
+                    Direction = 270,
+                    Color = System.Windows.Media.Colors.Black
+                };
+
+                var sp = new System.Windows.Controls.StackPanel();
+
+                var tbTitle = new System.Windows.Controls.TextBlock
+                {
+                    Text = "⚠️ 启动失败提示",
+                    FontSize = 15,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+                    Margin = new Thickness(0, 0, 0, 10)
+                };
+
+                var tbMsg = new System.Windows.Controls.TextBlock
+                {
+                    Text = message,
+                    FontSize = 13.5,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
+                    Margin = new Thickness(0, 0, 0, 16)
+                };
+
+                var btnOk = new System.Windows.Controls.Button
+                {
+                    Content = "我知道了",
+                    MinWidth = 96,
+                    FontSize = 13.5,
+                    Padding = new Thickness(18, 7, 18, 7),
+                    Margin = new Thickness(0),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                    VerticalContentAlignment = VerticalAlignment.Center,
+                    HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+                    Style = (Style)FindResource("ModernBtn"),
+                    IsDefault = true
+                };
+                btnOk.Click += (s, e) => tipWin.Close();
+
+                sp.Children.Add(tbTitle);
+                sp.Children.Add(tbMsg);
+                sp.Children.Add(btnOk);
+                card.Child = sp;
+                tipWin.Content = card;
+
+                tipWin.PreviewKeyDown += (s, e) =>
+                {
+                    if (e.Key == Key.Escape || e.Key == Key.Enter || e.Key == Key.Space)
+                    {
+                        tipWin.Close();
+                        e.Handled = true;
+                    }
+                };
+
+                tipWin.Closed += (s, e) =>
+                {
+                    _suppressHideOnDeactivate = false;
+                    Activate();
+                    SearchBox.Focus();
+                    SearchBox.SelectAll();
+                };
+
+                tipWin.ShowDialog();
+            }
+            catch
+            {
+                _suppressHideOnDeactivate = false;
+                System.Windows.MessageBox.Show(message, "ALTRun - 提示", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -1059,6 +1228,8 @@ namespace ALTRun.Views
 
         private void Window_Deactivated(object sender, EventArgs e)
         {
+            if (_suppressHideOnDeactivate) return;
+
             if (App.Config.Settings.HideWhenLostFocus)
             {
                 HideWindow();

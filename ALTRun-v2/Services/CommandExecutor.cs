@@ -12,8 +12,17 @@ namespace ALTRun.Services
     {
         public static bool Execute(ShortCutItem item, string userArg, bool runAsAdmin = false)
         {
+            return Execute(item, userArg, runAsAdmin, out _);
+        }
+
+        public static bool Execute(ShortCutItem item, string userArg, bool runAsAdmin, out string? errorMessage)
+        {
+            errorMessage = null;
             if (item == null || string.IsNullOrWhiteSpace(item.CommandLine))
+            {
+                errorMessage = "快捷方式命令行路径为空。";
                 return false;
+            }
 
             // 特殊模式：即时数学计算结果
             if (item.CommandLine.StartsWith("COPY:"))
@@ -158,6 +167,7 @@ namespace ALTRun.Services
                 }
 
                 Debug.WriteLine($"Failed to execute: {targetCmd}, error: {ex.Message}");
+                errorMessage = $"未找到该文件或目标无法启动：\n{targetCmd}";
                 return false;
             }
         }

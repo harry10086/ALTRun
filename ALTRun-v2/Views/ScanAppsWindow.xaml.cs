@@ -23,6 +23,8 @@ namespace ALTRun.Views
         public ScanAppsWindow()
         {
             InitializeComponent();
+            WindowHelper.FitToWorkArea(this);
+            SourceInitialized += (s, e) => WindowHelper.FitToWorkArea(this);
             ApplyCurrentThemeColors();
             Loaded += async (s, e) => await StartScanAsync();
         }
