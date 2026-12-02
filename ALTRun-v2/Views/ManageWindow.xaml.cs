@@ -71,12 +71,12 @@ namespace ALTRun.Views
             try
             {
                 var ver = typeof(ManageWindow).Assembly.GetName().Version;
-                string verStr = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.9";
+                string verStr = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.1.0";
                 Title = $"ALTRun {verStr} - 快捷方式管理中心";
             }
             catch
             {
-                Title = "ALTRun v2.0.9 - 快捷方式管理中心";
+                Title = "ALTRun v2.1.0 - 快捷方式管理中心";
             }
         }
 
@@ -151,14 +151,14 @@ namespace ALTRun.Views
 
             if (modifiers == KeyModifiers.None)
             {
-                WpfMessageBox.Show("请至少勾选一个修饰键（例如 Alt 或 Ctrl）！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ModernDialog.ShowInfo(this, "提示", "请至少勾选一个修饰键（例如 Alt 或 Ctrl）！", "我知道了", ModernDialogIcon.Warning);
                 return;
             }
 
             string? selectedKeyStr = CmbKey.SelectedItem as string;
             if (string.IsNullOrEmpty(selectedKeyStr))
             {
-                WpfMessageBox.Show("请选择主按键！", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ModernDialog.ShowInfo(this, "提示", "请选择主按键！", "我知道了", ModernDialogIcon.Warning);
                 return;
             }
 
@@ -178,11 +178,11 @@ namespace ALTRun.Views
                 if (success)
                 {
                     string hotkeyText = MainWindow.FormatHotKeyText(modifiers, key);
-                    WpfMessageBox.Show($"全局唤醒热键已成功更新为: {hotkeyText}", "设置成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ModernDialog.ShowInfo(this, "设置成功", $"全局唤醒热键已成功更新为: {hotkeyText}", "确定", ModernDialogIcon.Success);
                 }
                 else
                 {
-                    WpfMessageBox.Show("热键注册失败！该按键组合可能已被系统或其他运行中的软件占用，请尝试其他组合（例如 Alt+Space 或 Ctrl+Shift+Space）。", "热键冲突", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    ModernDialog.ShowInfo(this, "热键冲突", "热键注册失败！该按键组合可能已被系统或其他运行中的软件占用，请尝试其他组合（例如 Alt+Space 或 Ctrl+Shift+Space）。", "我知道了", ModernDialogIcon.Warning);
                 }
             }
         }
@@ -293,12 +293,28 @@ namespace ALTRun.Views
 
         private void ShortcutGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (ShortcutGrid.SelectedItem is ShortCutItem item)
+            int count = ShortcutGrid.SelectedItems.Count;
+            TxtDelete.Text = count > 1 ? $"删除选中 ({count})" : "删除选中";
+
+            if (count == 1 && ShortcutGrid.SelectedItem is ShortCutItem item)
             {
                 _selectedItem = item;
                 EditShortCut.Text = item.ShortCut;
                 EditName.Text = item.Name;
                 EditCommandLine.Text = item.CommandLine;
+            }
+            else if (count != 1)
+            {
+                _selectedItem = null;
+            }
+        }
+
+        private void ShortcutGrid_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == Key.Delete && ShortcutGrid.SelectedItems.Count > 0)
+            {
+                BtnDelete_Click(this, new RoutedEventArgs());
+                e.Handled = true;
             }
         }
 
@@ -377,7 +393,7 @@ namespace ALTRun.Views
 
                 App.Config.Save();
                 RefreshGrid(TxtFilter.Text);
-                WpfMessageBox.Show("快捷项修改已保存！", "ALTRun", MessageBoxButton.OK, MessageBoxImage.Information);
+                ModernDialog.ShowInfo(this, "保存成功", "快捷项修改已保存！", "确定", ModernDialogIcon.Success);
             }
             else
             {
@@ -397,7 +413,7 @@ namespace ALTRun.Views
                     App.Config.Save();
                     RefreshGrid(TxtFilter.Text);
                     ShortcutGrid.SelectedItem = newItem;
-                    WpfMessageBox.Show("已新增快捷方式！", "ALTRun", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ModernDialog.ShowInfo(this, "添加成功", "已新增快捷方式！", "确定", ModernDialogIcon.Success);
                 }
             }
         }
@@ -442,14 +458,42 @@ namespace ALTRun.Views
 
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
-            if (ShortcutGrid.SelectedItem is ShortCutItem item)
+            var selectedItems = ShortcutGrid.SelectedItems.OfType<ShortCutItem>().ToList();
+            if (selectedItems.Count == 0)
             {
-                if (WpfMessageBox.Show($"确定要删除快捷项 [{item.Name}] 吗？", "确认删除", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                ModernDialog.ShowInfo(this, "提示", "请先在表格中选择要删除的快捷方式。\n支持按住 Ctrl 键点选多项、Shift 键连选或 Ctrl+A 全选。", "我知道了", ModernDialogIcon.Info);
+                return;
+            }
+
+            string confirmMsg;
+            if (selectedItems.Count == 1)
+            {
+                confirmMsg = $"确定要删除快捷项 [{selectedItems[0].Name}] 吗？";
+            }
+            else
+            {
+                var previewNames = string.Join("、", selectedItems.Take(5).Select(x => string.IsNullOrWhiteSpace(x.Name) ? x.ShortCut : x.Name));
+                if (selectedItems.Count > 5)
+                {
+                    previewNames += " 等";
+                }
+                confirmMsg = $"确定要批量删除选中的 {selectedItems.Count} 个快捷方式吗？\n\n包含：{previewNames}\n此操作不可恢复。";
+            }
+
+            if (ModernDialog.ShowConfirm(this, "确认删除", confirmMsg, "确认删除", "取消", ModernDialogIcon.Question))
+            {
+                foreach (var item in selectedItems)
                 {
                     App.Config.Settings.ShortCuts.Remove(item);
-                    App.Config.Save();
-                    RefreshGrid(TxtFilter.Text);
                 }
+
+                _selectedItem = null;
+                EditShortCut.Text = string.Empty;
+                EditName.Text = string.Empty;
+                EditCommandLine.Text = string.Empty;
+
+                App.Config.Save();
+                RefreshGrid(TxtFilter.Text);
             }
         }
 
@@ -489,16 +533,16 @@ namespace ALTRun.Views
                         App.Config.Save();
                         RefreshGrid(TxtFilter.Text);
 
-                        WpfMessageBox.Show($"成功解析并导入/更新了 {imported.Count} 个快捷方式！", "导入完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                        ModernDialog.ShowInfo(this, "导入完成", $"成功解析并导入/更新了 {imported.Count} 个快捷方式！", "确定", ModernDialogIcon.Success);
                     }
                     else
                     {
-                        WpfMessageBox.Show("未能从文件中解析出有效的快捷方式项，请确保文件包含有效内容。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        ModernDialog.ShowInfo(this, "提示", "未能从文件中解析出有效的快捷方式项，请确保文件包含有效内容。", "我知道了", ModernDialogIcon.Warning);
                     }
                 }
                 catch (Exception ex)
                 {
-                    WpfMessageBox.Show($"导入失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ModernDialog.ShowInfo(this, "错误", $"导入失败: {ex.Message}", "我知道了", ModernDialogIcon.Warning);
                 }
             }
         }
@@ -517,11 +561,11 @@ namespace ALTRun.Views
                 try
                 {
                     App.Config.ExportToLegacyFile(dialog.FileName);
-                    WpfMessageBox.Show($"已成功导出到: {dialog.FileName}", "导出完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                    ModernDialog.ShowInfo(this, "导出完成", $"已成功导出到:\n{dialog.FileName}", "确定", ModernDialogIcon.Success);
                 }
                 catch (Exception ex)
                 {
-                    WpfMessageBox.Show($"导出失败: {ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ModernDialog.ShowInfo(this, "错误", $"导出失败: {ex.Message}", "我知道了", ModernDialogIcon.Warning);
                 }
             }
         }
@@ -529,9 +573,9 @@ namespace ALTRun.Views
         private async void BtnCheckUpdate_Click(object sender, RoutedEventArgs e)
         {
             var btn = BtnCheckUpdate;
-            string originalContent = btn.Content?.ToString() ?? "🔄 检查更新";
+            string originalText = TxtCheckUpdate.Text;
             btn.IsEnabled = false;
-            btn.Content = "⏳ 检查中...";
+            TxtCheckUpdate.Text = "检查中...";
 
             try
             {
@@ -539,13 +583,11 @@ namespace ALTRun.Views
 
                 if (info.HasUpdate)
                 {
-                    string msg = $"🎉 发现新版本！\n\n" +
-                                 $"当前版本: {info.CurrentVersion}\n" +
+                    string msg = $"当前版本: {info.CurrentVersion}\n" +
                                  $"最新版本: {info.LatestVersion}\n\n" +
-                                 $"是否立即前往 GitHub 页面查看更新日志并下载安装？";
+                                 $"发现新版本，是否立即前往 GitHub 页面查看更新日志并下载安装？";
 
-                    var result = WpfMessageBox.Show(this, msg, "ALTRun 软件更新提示", MessageBoxButton.YesNo, MessageBoxImage.Information);
-                    if (result == MessageBoxResult.Yes)
+                    if (ModernDialog.ShowConfirm(this, "发现新版本", msg, "立即前往", "暂不", ModernDialogIcon.Update))
                     {
                         UpdateCheckerService.OpenUrl(info.ReleaseUrl);
                     }
@@ -556,14 +598,12 @@ namespace ALTRun.Views
                         ? "您当前使用的是最新版本，暂无可用更新。"
                         : $"检查更新出现提示: {info.ErrorMessage}";
 
-                    string msg = $"ℹ️ ALTRun 版本信息\n\n" +
-                                 $"当前运行版本: {info.CurrentVersion}\n" +
+                    string msg = $"当前运行版本: {info.CurrentVersion}\n" +
                                  $"GitHub 开源库: {UpdateCheckerService.RepoUrl}\n\n" +
                                  $"{statusDesc}\n\n" +
                                  $"是否打开 GitHub 仓库项目主页？";
 
-                    var result = WpfMessageBox.Show(this, msg, "ALTRun 版本与更新", MessageBoxButton.YesNo, MessageBoxImage.Information);
-                    if (result == MessageBoxResult.Yes)
+                    if (ModernDialog.ShowConfirm(this, "ALTRun 版本与更新", msg, "打开主页", "关闭", ModernDialogIcon.Info))
                     {
                         UpdateCheckerService.OpenUrl(UpdateCheckerService.RepoUrl);
                     }
@@ -571,12 +611,12 @@ namespace ALTRun.Views
             }
             catch (Exception ex)
             {
-                WpfMessageBox.Show(this, $"检查更新出错: {ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ModernDialog.ShowInfo(this, "提示", $"检查更新出错: {ex.Message}", "我知道了", ModernDialogIcon.Warning);
             }
             finally
             {
                 btn.IsEnabled = true;
-                btn.Content = originalContent;
+                TxtCheckUpdate.Text = originalText;
             }
         }
 

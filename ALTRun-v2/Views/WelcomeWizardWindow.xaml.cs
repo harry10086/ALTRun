@@ -62,7 +62,7 @@ namespace ALTRun.Views
 
             PnlScanning.Visibility = Visibility.Collapsed;
 
-            WpfMessageBox.Show($"初始化导入完成！已成功收录 {count} 个软件快捷方式。\n按下 Alt+R 唤醒 ALTRun 即可开始体验！", "ALTRun 准备就绪", MessageBoxButton.OK, MessageBoxImage.Information);
+            ModernDialog.ShowInfo(this, "ALTRun 准备就绪", $"初始化导入完成！已成功收录 {count} 个软件快捷方式。\n按下 Alt+R 唤醒 ALTRun 即可开始体验！", "开始使用", ModernDialogIcon.Success);
 
             SafeClose(true);
         }

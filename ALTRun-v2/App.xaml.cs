@@ -138,12 +138,11 @@ namespace ALTRun
                     {
                         Current?.Dispatcher?.Invoke(() =>
                         {
-                            string msg = $"🎉 ALTRun 检测到新版本发布！\n\n" +
-                                         $"当前版本: {info.CurrentVersion}\n" +
+                            string msg = $"当前版本: {info.CurrentVersion}\n" +
                                          $"最新版本: {info.LatestVersion}\n\n" +
-                                         $"是否立即前往 GitHub 查看更新日志并下载安装？";
+                                         $"发现新版本发布，是否立即前往 GitHub 查看更新日志并下载安装？";
 
-                            if (System.Windows.MessageBox.Show(msg, "ALTRun 发现新版本", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                            if (ModernDialog.ShowConfirm(null, "ALTRun 发现新版本", msg, "立即前往", "暂不", ModernDialogIcon.Update))
                             {
                                 UpdateCheckerService.OpenUrl(info.ReleaseUrl);
                             }

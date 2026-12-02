@@ -136,7 +136,7 @@ namespace ALTRun.Views
             var selectedItems = _allScannedItems.Where(x => x.IsSelected).ToList();
             if (selectedItems.Count == 0)
             {
-                WpfMessageBox.Show("请先勾选需要导入的软件！", "ALTRun 提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                ModernDialog.ShowInfo(this, "ALTRun 提示", "请先勾选需要导入的软件！", "我知道了", ModernDialogIcon.Warning);
                 return;
             }
 
@@ -170,12 +170,12 @@ namespace ALTRun.Views
                 App.Config.RefreshPinyinCache();
                 App.Config.Save();
                 ImportedCount = count;
-                WpfMessageBox.Show($"成功导入 {count} 个软件快捷方式！\n现在您可以直接按唤醒热键 (Alt+R) 输入快捷词或软件名称快速启动了。", "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                ModernDialog.ShowInfo(this, "导入成功", $"成功导入 {count} 个软件快捷方式！\n现在您可以直接按唤醒热键 ({App.Config.Settings.HotKey}) 输入快捷词或软件名称快速启动了。", "确定", ModernDialogIcon.Success);
                 SafeClose(true);
             }
             else
             {
-                WpfMessageBox.Show("选中的软件均已存在于快捷列表中，无需重复导入。", "ALTRun 提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                ModernDialog.ShowInfo(this, "ALTRun 提示", "选中的软件均已存在于快捷列表中，无需重复导入。", "我知道了", ModernDialogIcon.Info);
             }
         }
 

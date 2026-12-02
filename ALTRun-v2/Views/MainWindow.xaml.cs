@@ -341,16 +341,20 @@ namespace ALTRun.Views
                         var info = await UpdateCheckerService.CheckForUpdatesAsync();
                         if (info.HasUpdate)
                         {
-                            string msg = $"🎉 发现新版本！\n\n当前版本: {info.CurrentVersion}\n最新版本: {info.LatestVersion}\n\n是否立即前往 GitHub 查看更新并下载？";
-                            if (MessageBox.Show(msg, "ALTRun 软件更新提示", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                            string msg = $"当前版本: {info.CurrentVersion}\n最新版本: {info.LatestVersion}\n\n发现新版本，是否立即前往 GitHub 查看更新并下载？";
+                            if (ModernDialog.ShowConfirm(null, "发现新版本", msg, "立即前往", "暂不", ModernDialogIcon.Update))
                             {
                                 UpdateCheckerService.OpenUrl(info.ReleaseUrl);
                             }
                         }
                         else
                         {
-                            string msg = $"ℹ️ ALTRun 当前已是最新版本 ({info.CurrentVersion})\n\nGitHub 开源库: {UpdateCheckerService.RepoUrl}\n\n是否打开 GitHub 仓库项目主页？";
-                            if (MessageBox.Show(msg, "ALTRun 版本与更新", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                            string statusDesc = string.IsNullOrEmpty(info.ErrorMessage)
+                                ? "您当前使用的是最新版本，暂无可用更新。"
+                                : $"检查更新出现提示: {info.ErrorMessage}";
+
+                            string msg = $"当前运行版本: {info.CurrentVersion}\nGitHub 开源库: {UpdateCheckerService.RepoUrl}\n\n{statusDesc}\n\n是否打开 GitHub 仓库项目主页？";
+                            if (ModernDialog.ShowConfirm(null, "ALTRun 版本与更新", msg, "打开主页", "关闭", ModernDialogIcon.Info))
                             {
                                 UpdateCheckerService.OpenUrl(UpdateCheckerService.RepoUrl);
                             }
@@ -358,7 +362,7 @@ namespace ALTRun.Views
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"检查更新出错: {ex.Message}", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        ModernDialog.ShowInfo(null, "提示", $"检查更新出错: {ex.Message}", "我知道了", ModernDialogIcon.Warning);
                     }
                 };
                 menu.Items.Add(itemCheckUpdate);
@@ -813,104 +817,18 @@ namespace ALTRun.Views
             try
             {
                 _suppressHideOnDeactivate = true;
-
-                var tipWin = new Window
-                {
-                    Title = "ALTRun - 提示",
-                    Width = 404,
-                    SizeToContent = SizeToContent.Height,
-                    WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                    WindowStyle = WindowStyle.None,
-                    ResizeMode = ResizeMode.NoResize,
-                    Background = System.Windows.Media.Brushes.Transparent,
-                    AllowsTransparency = true,
-                    ShowInTaskbar = false,
-                    Topmost = true,
-                    Owner = this
-                };
-
-                var card = new System.Windows.Controls.Border
-                {
-                    Background = (System.Windows.Media.Brush)FindResource("CardBgBrush"),
-                    BorderBrush = (System.Windows.Media.Brush)FindResource("BorderBrush"),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Margin = new Thickness(12),
-                    Padding = new Thickness(20, 18, 20, 16)
-                };
-                card.Effect = new System.Windows.Media.Effects.DropShadowEffect
-                {
-                    BlurRadius = 14,
-                    ShadowDepth = 3,
-                    Opacity = 0.35,
-                    Direction = 270,
-                    Color = System.Windows.Media.Colors.Black
-                };
-
-                var sp = new System.Windows.Controls.StackPanel();
-
-                var tbTitle = new System.Windows.Controls.TextBlock
-                {
-                    Text = "⚠️ 启动失败提示",
-                    FontSize = 15,
-                    FontWeight = FontWeights.Bold,
-                    Foreground = (System.Windows.Media.Brush)FindResource("AccentBrush"),
-                    Margin = new Thickness(0, 0, 0, 10)
-                };
-
-                var tbMsg = new System.Windows.Controls.TextBlock
-                {
-                    Text = message,
-                    FontSize = 13.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = (System.Windows.Media.Brush)FindResource("TextBrush"),
-                    Margin = new Thickness(0, 0, 0, 16)
-                };
-
-                var btnOk = new System.Windows.Controls.Button
-                {
-                    Content = "我知道了",
-                    MinWidth = 96,
-                    FontSize = 13.5,
-                    Padding = new Thickness(18, 7, 18, 7),
-                    Margin = new Thickness(0),
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                    VerticalContentAlignment = VerticalAlignment.Center,
-                    HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
-                    Style = (Style)FindResource("ModernBtn"),
-                    IsDefault = true
-                };
-                btnOk.Click += (s, e) => tipWin.Close();
-
-                sp.Children.Add(tbTitle);
-                sp.Children.Add(tbMsg);
-                sp.Children.Add(btnOk);
-                card.Child = sp;
-                tipWin.Content = card;
-
-                tipWin.PreviewKeyDown += (s, e) =>
-                {
-                    if (e.Key == Key.Escape || e.Key == Key.Enter || e.Key == Key.Space)
-                    {
-                        tipWin.Close();
-                        e.Handled = true;
-                    }
-                };
-
-                tipWin.Closed += (s, e) =>
-                {
-                    _suppressHideOnDeactivate = false;
-                    Activate();
-                    SearchBox.Focus();
-                    SearchBox.SelectAll();
-                };
-
-                tipWin.ShowDialog();
+                ModernDialog.ShowInfo(this, "启动失败提示", message, "我知道了", ModernDialogIcon.Warning);
             }
             catch
             {
-                _suppressHideOnDeactivate = false;
                 System.Windows.MessageBox.Show(message, "ALTRun - 提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                _suppressHideOnDeactivate = false;
+                Activate();
+                SearchBox.Focus();
+                SearchBox.SelectAll();
             }
         }
 

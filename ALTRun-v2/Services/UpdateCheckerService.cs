@@ -29,7 +29,7 @@ namespace ALTRun.Services
             get
             {
                 var ver = typeof(UpdateCheckerService).Assembly.GetName().Version;
-                return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.9";
+                return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.1.0";
             }
         }
 
@@ -117,7 +117,7 @@ namespace ALTRun.Services
             }
             catch (Exception ex)
             {
-                WpfMessageBox.Show($"无法打开链接: {ex.Message}\n请手动访问: {url}", "ALTRun", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Views.ModernDialog.ShowInfo(null, "提示", $"无法打开链接: {ex.Message}\n请手动访问: {url}", "我知道了", Views.ModernDialogIcon.Warning);
             }
         }
     }

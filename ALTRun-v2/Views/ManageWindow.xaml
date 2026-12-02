@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ALTRun - 快捷方式管理中心"
         Height="720"
-        Width="1040"
+        Width="1120"
         MinHeight="520"
         MinWidth="760"
         WindowStartupLocation="CenterScreen"
@@ -39,9 +39,9 @@
             <Setter Property="Foreground" Value="{DynamicResource BtnFg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BtnBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="14,9"/>
-            <Setter Property="Margin" Value="4,0"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="11,8"/>
+            <Setter Property="Margin" Value="3,0"/>
+            <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -128,14 +128,15 @@
             <!-- 搜索过滤输入框 -->
             <TextBox x:Name="TxtFilter"
                      Grid.Column="0"
-                     FontSize="15"
-                     Padding="14,9"
+                     FontSize="14.5"
+                     Padding="12,8"
                      Background="{DynamicResource InputBg}"
                      Foreground="{DynamicResource TextPrimary}"
                      CaretBrush="{DynamicResource AccentBrush}"
                      BorderBrush="{DynamicResource InputBorder}"
                      BorderThickness="1"
-                     Margin="0,0,16,0"
+                     Margin="0,0,12,0"
+                     HorizontalAlignment="Stretch"
                      VerticalAlignment="Center"
                      TextChanged="TxtFilter_TextChanged"/>
 
@@ -163,7 +164,7 @@
                         <TextBlock Text="扫描已安装软件" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource ModernBtn}" Click="BtnDelete_Click" ToolTip="删除表格中当前选中的快捷方式">
+                <Button Style="{StaticResource ModernBtn}" Click="BtnDelete_Click" ToolTip="删除表格中选中的快捷方式（支持 Ctrl / Shift 多选、Ctrl+A 全选或按 Delete 键）">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19M8,9H16V19H8V9M9,11V17H11V11H9M13,11V17H15V11H13Z"
                               Fill="{DynamicResource BtnFg}"
@@ -171,7 +172,7 @@
                               Stretch="Uniform"
                               VerticalAlignment="Center"
                               Margin="0,0,6,0"/>
-                        <TextBlock Text="删除选中" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtDelete" Text="删除选中" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource ModernBtn}" Click="BtnImport_Click" ToolTip="支持导入 ShortCutList.txt / FavoriteList.txt / INI 等所有格式文件">
@@ -220,7 +221,7 @@
                               Stretch="Uniform"
                               VerticalAlignment="Center"
                               Margin="0,0,6,0"/>
-                        <TextBlock Text="检查更新" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtCheckUpdate" Text="检查更新" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
@@ -287,6 +288,7 @@
             <DataGrid x:Name="ShortcutGrid"
                       AutoGenerateColumns="False"
                       CanUserAddRows="False"
+                      IsReadOnly="True"
                       Background="Transparent"
                       BorderThickness="0"
                       Foreground="{DynamicResource TextPrimary}"
@@ -296,8 +298,9 @@
                       AlternatingRowBackground="{DynamicResource RowAltBg}"
                       GridLinesVisibility="Horizontal"
                       HorizontalGridLinesBrush="{DynamicResource GridLine}"
-                      SelectionMode="Single"
-                      SelectionChanged="ShortcutGrid_SelectionChanged">
+                      SelectionMode="Extended"
+                      SelectionChanged="ShortcutGrid_SelectionChanged"
+                      PreviewKeyDown="ShortcutGrid_PreviewKeyDown">
 
             <!-- 自定义单元格样式: 避免原生蓝色覆盖 -->
             <DataGrid.CellStyle>
